@@ -10,6 +10,13 @@ The labels were independently authored for fictional tickets and have not been r
 Both engines run on the same local machine. Each ticket is evaluated once by each engine, with the first engine alternating between rows. No retries or fallback are used. Local wall time includes a direct Python call for keyword rules and HTTP overhead for Ollama. These results do not measure cloud performance.
 Invalid responses and invocation errors count as incorrect. Incomplete runs show attempted-sample statistics separately and do not report full-dataset accuracy.
 
+Urgent detection is reported first because missing an urgent maintenance request can delay a necessary response. Recall measures the share of expected high-urgency tickets predicted as high, regardless of category correctness. Misses include lower urgency predictions, invalid outputs, and invocation errors. Unattempted tickets remain separate; full-set recall is unavailable for incomplete runs or sets with no high-urgency tickets. False high counts medium/low tickets predicted as high.
+
+| Engine | High evaluated/expected | High caught | High missed | High recall | False high |
+|---|---:|---:|---:|---:|---:|
+| keyword | 11/11 | 2 | 9 | 18.2% | 4 |
+| llm | 11/11 | 10 | 1 | 90.9% | 5 |
+
 | Engine | Attempted/planned | Category accuracy | Urgency accuracy | Joint accuracy | Invalid | Error |
 |---|---:|---:|---:|---:|---:|---:|
 | keyword | 32/32 | 81.2% | 59.4% | 46.9% | 0 | 0 |

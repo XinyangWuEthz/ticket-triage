@@ -232,6 +232,30 @@ def test_pairing_sends_only_text_once_per_version_and_accounts_for_cost():
     assert evaluate.markdown_report(report).isascii()
 
 
+def test_high_urgency_recall_counts_wrong_category_hits_and_failed_calls():
+    rows = [ticket(number) for number in range(1, 5)] + [ticket(5, urgency="low")]
+    records = [
+        {"id": "T001", "status": "ok", "prediction": {"category": "OTHER", "urgency": "high"}},
+        {"id": "T002", "status": "ok", "prediction": {"category": "HVAC", "urgency": "low"}},
+        {"id": "T003", "status": "invalid", "prediction": None},
+        {"id": "T004", "status": "error", "prediction": None},
+        {"id": "T005", "status": "ok", "prediction": {"category": "HVAC", "urgency": "high"}},
+    ]
+    summary = evaluate.score_records(rows, records, complete=True)
+    assert evaluate.high_urgency_metrics(summary) == {
+        "expected": 4, "evaluated": 4, "caught": 1, "missed": 3,
+        "recall": 0.25, "false_high": 1,
+    }
+    assert summary["correct_counts"]["joint"] == 0
+    partial = evaluate.high_urgency_metrics(evaluate.score_records(rows, records[:1], complete=False))
+    assert partial == {
+        "expected": 4, "evaluated": 1, "caught": 1, "missed": 0,
+        "recall": None, "false_high": 0,
+    }
+    no_high = evaluate.score_records(rows[-1:], records[-1:], complete=True)
+    assert evaluate.high_urgency_metrics(no_high)["recall"] is None
+
+
 @pytest.mark.parametrize("model,region", [
     ("another-model", "eu-central-1"),
     ("openai.gpt-oss-20b-1:0", "us-east-1"),

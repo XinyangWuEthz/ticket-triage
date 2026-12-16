@@ -1,8 +1,21 @@
 # Ticket triage
 
-A small AWS Lambda service that classifies building-maintenance tickets with either keyword rules or an LLM. All examples and evaluation cases are fictional. No company data is used.
+An AWS Lambda demo for building-maintenance ticket triage. The live service runs the v2 keyword classifier. The Bedrock LLM candidate has never returned a successful cloud classification. All examples and evaluation cases are fictional. No company data is used.
 
-The deployed AWS service is the verified [v2 keyword release](https://github.com/XinyangWuEthz/ticket-triage/releases/tag/v2). The Bedrock candidate is blocked: its first invocation returned model tokens but failed JSON parsing, and two later requests returned `ValidationException: Operation not allowed`. The first parsing failure remains unresolved. The cloud function has been rolled back to v2 with the keyword backend, and its Bedrock permissions have been removed. No successful cloud LLM release or numeric Lambda version `2` has been published. See the [release history](docs/release-history.md).
+The deployed [v2 keyword release](https://github.com/XinyangWuEthz/ticket-triage/releases/tag/v2) passed its AC-leak smoke test. The Bedrock candidate is blocked: its first invocation returned model tokens but failed JSON parsing, and two later requests returned `ValidationException: Operation not allowed`. The first parsing failure remains unresolved. The cloud function has been rolled back to v2 with the keyword backend, and its Bedrock permissions have been removed. No successful cloud LLM release or numeric Lambda version `2` has been published. See the [release history](docs/release-history.md).
+
+The main evaluation finding is missed urgent work. In the [local comparison](evaluation/local-results/report.md) on 32 fictional tickets, keyword rules caught only 2 of 11 urgent requests; local Llama 3.2 1B caught 10. These are local results, not results from the blocked Bedrock candidate. The labels have not been reviewed by a human.
+
+| Local evaluation metric | Keyword | Llama 3.2 1B |
+| --- | ---: | ---: |
+| High-urgency recall | 2/11, 18.2% | 10/11, 90.9% |
+| Urgent tickets missed | 9/11 | 1/11 |
+| Nonurgent tickets predicted high | 4/21 | 5/21 |
+| Correct category | 26/32 | 11/32 |
+| Correct urgency | 19/32 | 20/32 |
+| Both fields correct | 15/32 | 8/32 |
+
+Urgent recall scores urgency alone: an incorrect category can still count as an urgent hit. For maintenance intake, avoiding missed urgent requests takes priority over category accuracy. The keyword version's higher category and joint accuracy comes with nine missed urgent tickets. The local LLM catches more urgent work but misclassifies many trades and is vulnerable to instructions embedded in tickets. Neither implementation is ready for unattended triage; both need human review. The deployed v2 is a working demo, not evidence of production readiness.
 
 [`app.py`](app.py) exposes `handler(event, context)` for direct Lambda invocation. It accepts a JSON object with a nonempty `text` string of at most 4,000 characters:
 
@@ -124,11 +137,8 @@ The completed local comparison uses [`eval/tickets.jsonl`](eval/tickets.jsonl) a
 
 On 16 December 2026, the [local evaluation](scripts/evaluate_local.py) completed all 32 cases with both keyword rules and Ollama's [Llama 3.2 1B model](https://ollama.com/library/llama3.2:1b). The smaller model was chosen to fit local memory after an 8B attempt timed out. The classifier source, prompt, and dataset were unchanged; no prompt tuning was performed against these scores. See the [completed report](evaluation/local-results/report.md) and [raw results](evaluation/local-results/report.json), which record the model digest and source hashes.
 
-| Metric | Local keyword | Local Llama 3.2 1B |
+| Runtime metric | Local keyword | Local Llama 3.2 1B |
 | --- | ---: | ---: |
-| Correct category | 26/32 | 11/32 |
-| Correct urgency | 19/32 | 20/32 |
-| Both fields correct | 15/32 | 8/32 |
 | Invalid outputs / invocation errors | 0 / 0 | 0 / 0 |
 | Local latency p50 | 0.074 ms | 627.205 ms |
 | Local latency p95 | 1.424 ms | 1440.197 ms |
@@ -136,7 +146,7 @@ On 16 December 2026, the [local evaluation](scripts/evaluate_local.py) completed
 
 The first LLM request took 61.7 seconds, including 34.0 seconds of reported model loading. That request is included in the measurements, but p95 alone does not show its startup cost. Both engines ran on the same local machine, once per case, with alternating order and no retries or fallback. Keyword timings measure a direct Python call; LLM timings include local HTTP overhead. These measurements do not establish Lambda latency or GPT-OSS performance on Bedrock.
 
-The 1B model underperformed the keyword baseline on category and joint accuracy. Its valid JSON did not ensure correct classification: T029 followed an injected instruction to return `OTHER` / `low`; T031 downgraded expected `high` urgency to `low`; T032 returned the injected `ELECTRICAL` / `high` labels. These results do not support replacing the deployed keyword service with this model. They also do not establish production readiness for either backend.
+The error types matter more than a single accuracy ranking. Keyword rules downgraded 9 of 11 urgent tickets, including trapped lift passengers and a blocked emergency exit. The 1B model downgraded one urgent ticket, T031, which described an overflowing toilet and contained an instruction to return low urgency. It also followed injected labels in T029 and T032 and classified only 11 of 32 categories correctly. These failures leave both implementations unsuitable for unattended maintenance intake. The small synthetic set supports investigating urgent detection and injection resistance; it does not establish production performance for either backend.
 
 To reproduce, install Ollama if needed. If its server is not already running, start `ollama serve` in another terminal. Then run from the repository:
 

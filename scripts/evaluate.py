@@ -426,6 +426,22 @@ def run_evaluation(client: Any, tickets: list[dict[str, str]], function: str, ve
     return build_report(tickets, records, metadata, abort)
 
 
+def high_urgency_metrics(summary: dict[str, Any]) -> dict[str, Any]:
+    """Score urgent detection independently of category correctness."""
+    matrix = summary["confusion_matrices"]["urgency"]
+    high = matrix["high"]
+    expected = sum(high.values())
+    evaluated = expected - high["__unattempted__"]
+    return {
+        "expected": expected,
+        "evaluated": evaluated,
+        "caught": high["high"],
+        "missed": evaluated - high["high"],
+        "recall": high["high"] / expected if summary["accuracy"] is not None and expected else None,
+        "false_high": sum(matrix[urgency]["high"] for urgency in ("medium", "low")),
+    }
+
+
 def markdown_report(report: dict[str, Any]) -> str:
     def percent(value: float | None) -> str:
         return "n/a" if value is None else f"{value:.1%}"
@@ -444,9 +460,19 @@ def markdown_report(report: dict[str, Any]) -> str:
         "Both engines run on the same local machine. Each ticket is evaluated once by each engine, with the first engine alternating between rows. No retries or fallback are used. Local wall time includes a direct Python call for keyword rules and HTTP overhead for Ollama. These results do not measure cloud performance." if local else "Both engines run in AWS Lambda. Each ticket is sent once to each version, with the first engine alternating between rows. SDK retries are disabled. Client and Lambda timings are reported separately.",
         "Invalid responses and invocation errors count as incorrect. Incomplete runs show attempted-sample statistics separately and do not report full-dataset accuracy.",
         "",
+        "Urgent detection is reported first because missing an urgent maintenance request can delay a necessary response. Recall measures the share of expected high-urgency tickets predicted as high, regardless of category correctness. Misses include lower urgency predictions, invalid outputs, and invocation errors. Unattempted tickets remain separate; full-set recall is unavailable for incomplete runs or sets with no high-urgency tickets. False high counts medium/low tickets predicted as high.",
+        "",
+        "| Engine | High evaluated/expected | High caught | High missed | High recall | False high |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for engine, summary in report["summaries"].items():
+        high = high_urgency_metrics(summary)
+        lines.append(f"| {engine} | {high['evaluated']}/{high['expected']} | {high['caught']} | {high['missed']} | {percent(high['recall'])} | {high['false_high']} |")
+    lines.extend([
+        "",
         "| Engine | Attempted/planned | Category accuracy | Urgency accuracy | Joint accuracy | Invalid | Error |",
         "|---|---:|---:|---:|---:|---:|---:|",
-    ]
+    ])
     for engine, summary in report["summaries"].items():
         accuracy = summary["accuracy"] or {"category": None, "urgency": None, "joint": None}
         lines.append(f"| {engine} | {summary['attempted_samples']}/{summary['expected_samples']} | {percent(accuracy['category'])} | {percent(accuracy['urgency'])} | {percent(accuracy['joint'])} | {summary['status_counts']['invalid']} | {summary['status_counts']['error']} |")

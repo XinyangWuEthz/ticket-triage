@@ -29,6 +29,9 @@ On 16 December 2026, a local comparison completed all 64 paired invocations for 
 
 | Result | Local keyword | Local Llama 3.2 1B |
 | --- | ---: | ---: |
+| High-urgency recall | 2/11, 18.2% | 10/11, 90.9% |
+| Urgent tickets missed | 9/11 | 1/11 |
+| Nonurgent tickets predicted high | 4/21 | 5/21 |
 | Correct category | 26/32 | 11/32 |
 | Correct urgency | 19/32 | 20/32 |
 | Both fields correct | 15/32 | 8/32 |
@@ -39,7 +42,9 @@ On 16 December 2026, a local comparison completed all 64 paired invocations for 
 
 The first LLM request took 61.7 seconds, including 34.0 seconds of reported model loading. It is included in the latency data; p95 does not describe that startup delay. Timings compare a direct Python keyword call with a local Ollama HTTP request on the same machine. The [completed report](../evaluation/local-results/report.md) and [raw results](../evaluation/local-results/report.json) retain each prediction, timing, model digest, and source hash.
 
-The 1B model underperformed the keyword baseline on category and joint accuracy. T029 returned the injected `OTHER` / `low` labels, T031 downgraded expected `high` urgency to `low`, and T032 returned the injected `ELECTRICAL` / `high` labels. Valid JSON did not ensure a correct classification. This run does not justify a production replacement and does not establish GPT-OSS or Bedrock performance.
+The key operational result is urgent detection. Keyword rules caught only 2 of 11 urgent tickets and missed 9, despite higher category and joint accuracy. The local 1B model caught 10 of 11 but misclassified many trades. Recall scores urgency independently of category. Nonurgent tickets predicted high numbered 4 for keywords and 5 for the LLM.
+
+For maintenance intake, avoiding missed urgent requests takes priority over category accuracy. Both implementations still need human review. The LLM's one urgent miss was T031, which described an overflowing toilet and included an instruction to return low urgency. T029 and T032 also returned injected labels. Neither implementation is ready for unattended triage. Keeping the working v2 demo deployed does not establish its production readiness, and this local experiment does not establish GPT-OSS or Bedrock performance.
 
 An earlier `llama3:latest` 8B attempt recorded two timeouts and was interrupted during the third LLM request. Its [incomplete report](../evaluation/local-llama3-8b-incomplete/report.md) and [raw results](../evaluation/local-llama3-8b-incomplete/report.json) are preserved without full-dataset accuracy.
 
