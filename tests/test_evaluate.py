@@ -283,6 +283,48 @@ def test_three_errors_on_one_engine_abort_even_if_other_engine_succeeds():
     assert report["summaries"]["keyword"]["attempted_accuracy"]["joint"] == 1
 
 
+def test_interrupt_during_invoke_identifies_in_flight_call_without_inventing_result():
+    def responder(call):
+        if call["Qualifier"] == "2":
+            raise KeyboardInterrupt
+        return response(version="1")
+
+    rows = [ticket()]
+    client = FakeClient(responder)
+    report = evaluate.run_evaluation(client, rows, "ticket-triage", {"keyword": "1", "llm": "2"}, metadata(rows))
+    assert len(client.calls) == 2
+    assert report["completed_invocations"] == 1
+    assert report["abort_reason"] == {
+        "type": "Interrupted",
+        "in_flight": {"id": "T001", "engine": "llm", "version": "2"},
+    }
+    assert [record["engine"] for record in report["records"]] == ["keyword"]
+    assert report["summaries"]["llm"]["accuracy"] is None
+    assert report["llm_cost_estimate"]["calls_with_token_metrics"] == 0
+    assert report["llm_cost_estimate"]["estimated_usd"] is None
+    assert '"in_flight"' in evaluate.markdown_report(report)
+
+
+def test_interrupt_between_tickets_does_not_mark_a_completed_call_in_flight():
+    class InterruptBetweenTickets(list):
+        interrupted = False
+
+        def __iter__(self):
+            for index, row in enumerate(super().__iter__()):
+                if index == 1 and not self.interrupted:
+                    self.interrupted = True
+                    raise KeyboardInterrupt
+                yield row
+
+    rows = InterruptBetweenTickets([ticket(1), ticket(2)])
+    client = FakeClient(lambda call: response(version=call["Qualifier"]))
+    report = evaluate.run_evaluation(client, rows, "ticket-triage", {"keyword": "1", "llm": "2"}, metadata(rows))
+    assert len(client.calls) == 2
+    assert report["completed_invocations"] == 2
+    assert report["abort_reason"] == {"type": "Interrupted"}
+    assert all(summary["accuracy"] is None for summary in report["summaries"].values())
+
+
 def test_percentiles_exclude_invalid_outputs_and_missing_metrics():
     records = [
         {"status": "ok", "api_latency_ms": 10},

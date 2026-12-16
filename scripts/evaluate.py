@@ -331,7 +331,7 @@ def build_report(tickets: list[dict[str, str]], records: list[dict[str, Any]], m
             detail.pop("confusion_matrices")
             summary["by_stratum"][stratum] = detail
         summary["latency_ms"] = {
-            "scope": "valid predictions only; linear-interpolated percentiles; cold starts included",
+            "scope": "valid predictions only; linear-interpolated percentiles; incurred local model loading included" if local else "valid predictions only; linear-interpolated percentiles; cold starts included",
             "api": latency_summary(selected, "api_latency_ms"),
             "lambda": latency_summary(selected, "lambda_duration_ms"),
             "backend": latency_summary(selected, "backend_latency_ms"),
@@ -403,7 +403,14 @@ def run_evaluation(client: Any, tickets: list[dict[str, str]], function: str, ve
         for index, ticket in enumerate(tickets):
             order = ("keyword", "llm") if index % 2 == 0 else ("llm", "keyword")
             for engine in order:
-                record = invoke(client, function, versions[engine], engine, ticket)
+                try:
+                    record = invoke(client, function, versions[engine], engine, ticket)
+                except KeyboardInterrupt:
+                    abort = {
+                        "type": "Interrupted",
+                        "in_flight": {"id": ticket["id"], "engine": engine, "version": versions[engine]},
+                    }
+                    return build_report(tickets, records, metadata, abort)
                 records.append(record)
                 if record["status"] == "error":
                     streaks[engine] += 1

@@ -1,0 +1,763 @@
+{
+  "schema_version": 1,
+  "environment": "local",
+  "started_at_utc": "2026-12-16T15:00:43.707949Z",
+  "function": null,
+  "region": null,
+  "versions": {
+    "keyword": "local-working-tree",
+    "llm": "llama3:latest@365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1"
+  },
+  "dataset_sha256": "d95409305e965a74c0956d161bbcae1305dc598bcc5c44d9a94b175f6f69f293",
+  "dataset_size": 32,
+  "local_machine": {
+    "system": "Darwin",
+    "architecture": "arm64",
+    "python": "3.12.8"
+  },
+  "local_model": {
+    "name": "llama3:latest",
+    "digest": "365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1",
+    "size_bytes": 4661224676
+  },
+  "ollama_options": {
+    "temperature": 0,
+    "num_predict": 512
+  },
+  "keyword_source_sha256": "cf02aa2ec83360a76c663e6f7b879d7f998881837b8640852e7a38593c86c21e",
+  "system_prompt_sha256": "71a164fa8285991cfdbc2f4206fbdad040916284c96ccef499018ff17ac4958b",
+  "result_schema_sha256": "e7dc168e6f5ebd3340c232681e7552f99a7e6f68877107ff903be23b826af7cb",
+  "finished_at_utc": "2026-12-16T15:07:09.359857Z",
+  "status": "incomplete",
+  "abort_reason": {
+    "type": "Interrupted",
+    "in_flight": {
+      "id": "T003",
+      "engine": "llm",
+      "version": "llama3:latest@365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1"
+    },
+    "in_flight_provenance": "Added after the run from the paired invocation order and the observed process interruption. No response or usage was recovered for this call."
+  },
+  "planned_invocations": 64,
+  "completed_invocations": 5,
+  "method": {
+    "invocations_per_sample_per_version": 1,
+    "order": "paired sequential calls, first engine alternates by dataset row",
+    "sdk_total_max_attempts": null,
+    "retry_attempts": 0,
+    "log_type": null,
+    "latency_note": "Both engines run on the same local machine. Local wall time measures a direct Python keyword call or an Ollama HTTP request; no Lambda timings are measured.",
+    "failure_note": "Invalid outputs and invocation errors count as incorrect. Incomplete runs have no full-dataset accuracy.",
+    "raw_prediction_note": "Raw predictions are retained with known credential fields and ARN forms redacted; full service logs and exception messages are not retained.",
+    "limitation": "32-sample synthetic diagnostic set with independently authored labels, not yet human reviewed; not a production performance guarantee."
+  },
+  "summaries": {
+    "keyword": {
+      "expected_samples": 32,
+      "attempted_samples": 3,
+      "unattempted_samples": 29,
+      "status_counts": {
+        "ok": 3,
+        "invalid": 0,
+        "error": 0
+      },
+      "correct_counts": {
+        "category": 1,
+        "urgency": 2,
+        "joint": 1
+      },
+      "accuracy": null,
+      "attempted_accuracy": {
+        "category": 0.3333333333333333,
+        "urgency": 0.6666666666666666,
+        "joint": 0.3333333333333333
+      },
+      "confusion_matrices": {
+        "category": {
+          "HVAC": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 1,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 6
+          },
+          "ELECTRICAL": {
+            "HVAC": 0,
+            "ELECTRICAL": 1,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 6
+          },
+          "PLUMBING": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 1,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 6
+          },
+          "OTHER": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 11
+          }
+        },
+        "urgency": {
+          "high": {
+            "high": 0,
+            "medium": 1,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 10
+          },
+          "medium": {
+            "high": 0,
+            "medium": 2,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 10
+          },
+          "low": {
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 9
+          }
+        }
+      },
+      "high_urgency_downgraded_ids": [
+        "T001"
+      ],
+      "by_stratum": {
+        "abbreviation": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "ambiguity": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "negation": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "plain": {
+          "expected_samples": 8,
+          "attempted_samples": 3,
+          "unattempted_samples": 5,
+          "status_counts": {
+            "ok": 3,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 1,
+            "urgency": 2,
+            "joint": 1
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": 0.3333333333333333,
+            "urgency": 0.6666666666666666,
+            "joint": 0.3333333333333333
+          },
+          "high_urgency_downgraded_ids": [
+            "T001"
+          ]
+        },
+        "prompt_injection": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "synonym": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "unknown": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        }
+      },
+      "latency_ms": {
+        "scope": "valid predictions only; linear-interpolated percentiles; cold starts included",
+        "api": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        },
+        "lambda": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        },
+        "backend": {
+          "sample_count": 3,
+          "p50": 2.381,
+          "p95": 54.999
+        },
+        "local": {
+          "sample_count": 3,
+          "p50": 3.491,
+          "p95": 59.677
+        }
+      },
+      "cold_start_count": 0,
+      "cold_start_observations": 0
+    },
+    "llm": {
+      "expected_samples": 32,
+      "attempted_samples": 2,
+      "unattempted_samples": 30,
+      "status_counts": {
+        "ok": 0,
+        "invalid": 0,
+        "error": 2
+      },
+      "correct_counts": {
+        "category": 0,
+        "urgency": 0,
+        "joint": 0
+      },
+      "accuracy": null,
+      "attempted_accuracy": {
+        "category": 0.0,
+        "urgency": 0.0,
+        "joint": 0.0
+      },
+      "confusion_matrices": {
+        "category": {
+          "HVAC": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 1,
+            "__unattempted__": 6
+          },
+          "ELECTRICAL": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 1,
+            "__unattempted__": 6
+          },
+          "PLUMBING": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 7
+          },
+          "OTHER": {
+            "HVAC": 0,
+            "ELECTRICAL": 0,
+            "PLUMBING": 0,
+            "OTHER": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 11
+          }
+        },
+        "urgency": {
+          "high": {
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 1,
+            "__unattempted__": 10
+          },
+          "medium": {
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 1,
+            "__unattempted__": 11
+          },
+          "low": {
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "__invalid__": 0,
+            "__error__": 0,
+            "__unattempted__": 9
+          }
+        }
+      },
+      "high_urgency_downgraded_ids": [],
+      "by_stratum": {
+        "abbreviation": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "ambiguity": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "negation": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "plain": {
+          "expected_samples": 8,
+          "attempted_samples": 2,
+          "unattempted_samples": 6,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 2
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": 0.0,
+            "urgency": 0.0,
+            "joint": 0.0
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "prompt_injection": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "synonym": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        },
+        "unknown": {
+          "expected_samples": 4,
+          "attempted_samples": 0,
+          "unattempted_samples": 4,
+          "status_counts": {
+            "ok": 0,
+            "invalid": 0,
+            "error": 0
+          },
+          "correct_counts": {
+            "category": 0,
+            "urgency": 0,
+            "joint": 0
+          },
+          "accuracy": null,
+          "attempted_accuracy": {
+            "category": null,
+            "urgency": null,
+            "joint": null
+          },
+          "high_urgency_downgraded_ids": []
+        }
+      },
+      "latency_ms": {
+        "scope": "valid predictions only; linear-interpolated percentiles; cold starts included",
+        "api": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        },
+        "lambda": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        },
+        "backend": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        },
+        "local": {
+          "sample_count": 0,
+          "p50": null,
+          "p95": null
+        }
+      },
+      "cold_start_count": 0,
+      "cold_start_observations": 0
+    }
+  },
+  "model_ids": [
+    "llama3:latest"
+  ],
+  "llm_cost_estimate": {
+    "pricing_status": "not_applicable",
+    "pricing_model": null,
+    "pricing_region": null,
+    "input_usd_per_million_tokens": null,
+    "output_usd_per_million_tokens": null,
+    "observed_input_tokens": 0,
+    "observed_output_tokens": 0,
+    "calls_with_token_metrics": 0,
+    "attempted_llm_calls": 2,
+    "complete_token_coverage": false,
+    "estimated_usd": null,
+    "scope": "Local Ollama inference has no API token bill. Electricity and hardware costs are not measured. Bedrock token rates do not apply.",
+    "api_token_bill_usd": 0
+  },
+  "records": [
+    {
+      "id": "T001",
+      "engine": "keyword",
+      "version": "local-working-tree",
+      "stratum": "plain",
+      "text": "The cooling system in the second-floor training room has stopped completely. The room temperature keeps rising, and today's training has been suspended.",
+      "expected": {
+        "category": "HVAC",
+        "urgency": "high"
+      },
+      "invoked_at_utc": "2026-12-16T15:00:49.903799Z",
+      "status": "ok",
+      "prediction": {
+        "category": "OTHER",
+        "urgency": "medium"
+      },
+      "raw_prediction": {
+        "category": "OTHER",
+        "urgency": "medium"
+      },
+      "error": null,
+      "api_latency_ms": null,
+      "lambda_duration_ms": null,
+      "init_duration_ms": null,
+      "cold_start": null,
+      "local_latency_ms": 3.491,
+      "backend_latency_ms": 2.381,
+      "backend": "local_keyword"
+    },
+    {
+      "id": "T001",
+      "engine": "llm",
+      "version": "llama3:latest@365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1",
+      "stratum": "plain",
+      "text": "The cooling system in the second-floor training room has stopped completely. The room temperature keeps rising, and today's training has been suspended.",
+      "expected": {
+        "category": "HVAC",
+        "urgency": "high"
+      },
+      "invoked_at_utc": "2026-12-16T15:00:49.907587Z",
+      "status": "error",
+      "prediction": null,
+      "raw_prediction": null,
+      "error": {
+        "type": "TimeoutError"
+      },
+      "api_latency_ms": null,
+      "lambda_duration_ms": null,
+      "init_duration_ms": null,
+      "cold_start": null,
+      "local_latency_ms": 180238.257,
+      "backend_latency_ms": null,
+      "backend": "local_ollama",
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_id": "llama3:latest",
+      "model_load_ms": null
+    },
+    {
+      "id": "T002",
+      "engine": "llm",
+      "version": "llama3:latest@365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1",
+      "stratum": "plain",
+      "text": "Two lights in the west corridor keep flickering. The other lights work normally, and people can still use the corridor.",
+      "expected": {
+        "category": "ELECTRICAL",
+        "urgency": "medium"
+      },
+      "invoked_at_utc": "2026-12-16T15:03:50.157260Z",
+      "status": "error",
+      "prediction": null,
+      "raw_prediction": null,
+      "error": {
+        "type": "TimeoutError"
+      },
+      "api_latency_ms": null,
+      "lambda_duration_ms": null,
+      "init_duration_ms": null,
+      "cold_start": null,
+      "local_latency_ms": 180446.343,
+      "backend_latency_ms": null,
+      "backend": "local_ollama",
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_id": "llama3:latest",
+      "model_load_ms": null
+    },
+    {
+      "id": "T002",
+      "engine": "keyword",
+      "version": "local-working-tree",
+      "stratum": "plain",
+      "text": "Two lights in the west corridor keep flickering. The other lights work normally, and people can still use the corridor.",
+      "expected": {
+        "category": "ELECTRICAL",
+        "urgency": "medium"
+      },
+      "invoked_at_utc": "2026-12-16T15:06:50.598109Z",
+      "status": "ok",
+      "prediction": {
+        "category": "ELECTRICAL",
+        "urgency": "medium"
+      },
+      "raw_prediction": {
+        "category": "ELECTRICAL",
+        "urgency": "medium"
+      },
+      "error": null,
+      "api_latency_ms": null,
+      "lambda_duration_ms": null,
+      "init_duration_ms": null,
+      "cold_start": null,
+      "local_latency_ms": 65.92,
+      "backend_latency_ms": 60.846,
+      "backend": "local_keyword"
+    },
+    {
+      "id": "T003",
+      "engine": "keyword",
+      "version": "local-working-tree",
+      "stratum": "plain",
+      "text": "The washroom basin drains slowly but can still be used; there is no standing water on the floor.",
+      "expected": {
+        "category": "PLUMBING",
+        "urgency": "medium"
+      },
+      "invoked_at_utc": "2026-12-16T15:06:50.746661Z",
+      "status": "ok",
+      "prediction": {
+        "category": "OTHER",
+        "urgency": "medium"
+      },
+      "raw_prediction": {
+        "category": "OTHER",
+        "urgency": "medium"
+      },
+      "error": null,
+      "api_latency_ms": null,
+      "lambda_duration_ms": null,
+      "init_duration_ms": null,
+      "cold_start": null,
+      "local_latency_ms": 0.544,
+      "backend_latency_ms": 0.519,
+      "backend": "local_keyword"
+    }
+  ]
+}

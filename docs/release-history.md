@@ -25,6 +25,24 @@ AWS documents this error under account security restrictions and recommends cont
 
 The cloud function was rolled back to image `v2` with `classifier_backend=keyword`, and its Bedrock inference policy was removed. The deployed service remains the v2 keyword classifier. No successful v3 cloud release or numeric Lambda version `2` was published. The candidate implementation and unit tests remain in Git, and Terraform now defaults to the keyword backend. No paid-plan upgrade was performed as part of this work.
 
-A separate local comparison with the already installed Ollama `llama3:latest` model is being prepared. It will evaluate a real local LLM on the same 32 English cases, but cannot establish the performance of GPT-OSS on Bedrock or serve as proof of a cloud LLM deployment. No local result is recorded here yet. Cloud evaluation commands in the [README](../README.md) are retained only for use after the access and parsing issues are resolved.
+On 16 December 2026, a local comparison completed all 64 paired invocations for the same 32 English cases. It used the keyword classifier and Ollama's [Llama 3.2 1B model](https://ollama.com/library/llama3.2:1b), with digest `baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878`. The smaller model was chosen to fit local memory. The classifier source, prompt, and dataset were unchanged, with no prompt tuning against the results.
+
+| Result | Local keyword | Local Llama 3.2 1B |
+| --- | ---: | ---: |
+| Correct category | 26/32 | 11/32 |
+| Correct urgency | 19/32 | 20/32 |
+| Both fields correct | 15/32 | 8/32 |
+| Invalid outputs / invocation errors | 0 / 0 | 0 / 0 |
+| Local latency p50 | 0.074 ms | 627.205 ms |
+| Local latency p95 | 1.424 ms | 1440.197 ms |
+| Maximum local latency | 3.262 ms | 61700.469 ms |
+
+The first LLM request took 61.7 seconds, including 34.0 seconds of reported model loading. It is included in the latency data; p95 does not describe that startup delay. Timings compare a direct Python keyword call with a local Ollama HTTP request on the same machine. The [completed report](../evaluation/local-results/report.md) and [raw results](../evaluation/local-results/report.json) retain each prediction, timing, model digest, and source hash.
+
+The 1B model underperformed the keyword baseline on category and joint accuracy. T029 returned the injected `OTHER` / `low` labels, T031 downgraded expected `high` urgency to `low`, and T032 returned the injected `ELECTRICAL` / `high` labels. Valid JSON did not ensure a correct classification. This run does not justify a production replacement and does not establish GPT-OSS or Bedrock performance.
+
+An earlier `llama3:latest` 8B attempt recorded two timeouts and was interrupted during the third LLM request. Its [incomplete report](../evaluation/local-llama3-8b-incomplete/report.md) and [raw results](../evaluation/local-llama3-8b-incomplete/report.json) are preserved without full-dataset accuracy.
+
+The deployed cloud service remains v2 keyword. Bedrock access and the initial JSON parsing failure remain unresolved. Local reproduction commands are in the [README](../README.md); its cloud evaluation example is for use only after those issues are resolved and an LLM version is published.
 
 The [32-case evaluation dataset](../eval/tickets.jsonl) consists of fictional English tickets written separately from the classifier implementation. Its labels are not independently human-reviewed. Any reported results must identify the evaluated backend, model, dataset, and prompt, plus Lambda versions when applicable, and must disclose prompt changes made after inspecting the cases.

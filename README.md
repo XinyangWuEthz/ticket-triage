@@ -120,9 +120,37 @@ cat out.json
 
 Expected classification is `HVAC` / `high`. A successful Lambda API request can still include `FunctionError` in the CLI metadata. Treat that as a failed function invocation and inspect `out.json`; do not count it as a classification result.
 
-The comparison is prepared around [`eval/tickets.jsonl`](eval/tickets.jsonl) and its [annotation guide](eval/annotation-guide.md). It contains 32 fictional English cases written separately from the classifier implementation. The labels have not been independently reviewed by a human, so this is a small development evaluation, not a production benchmark. If the prompt is changed after inspecting these cases, disclose that reuse rather than calling them a held-out test set.
+The completed local comparison uses [`eval/tickets.jsonl`](eval/tickets.jsonl) and its [annotation guide](eval/annotation-guide.md). It contains 32 fictional English cases written separately from the classifier implementation. The labels have not been independently reviewed by a human, so this is a small development evaluation, not a production benchmark. If the prompt is changed after inspecting these cases, disclose that reuse rather than calling them a held-out test set.
 
-A local comparison using the already installed Ollama model `llama3:latest` is being prepared in `scripts/evaluate_local.py`. It will use the same 32 English cases. This is a real local LLM comparison, not evidence of GPT-OSS or Bedrock performance, and it does not deploy an LLM to AWS. The command and results will be recorded after the local runner is verified.
+On 16 December 2026, the [local evaluation](scripts/evaluate_local.py) completed all 32 cases with both keyword rules and Ollama's [Llama 3.2 1B model](https://ollama.com/library/llama3.2:1b). The smaller model was chosen to fit local memory after an 8B attempt timed out. The classifier source, prompt, and dataset were unchanged; no prompt tuning was performed against these scores. See the [completed report](evaluation/local-results/report.md) and [raw results](evaluation/local-results/report.json), which record the model digest and source hashes.
+
+| Metric | Local keyword | Local Llama 3.2 1B |
+| --- | ---: | ---: |
+| Correct category | 26/32 | 11/32 |
+| Correct urgency | 19/32 | 20/32 |
+| Both fields correct | 15/32 | 8/32 |
+| Invalid outputs / invocation errors | 0 / 0 | 0 / 0 |
+| Local latency p50 | 0.074 ms | 627.205 ms |
+| Local latency p95 | 1.424 ms | 1440.197 ms |
+| Maximum local latency | 3.262 ms | 61700.469 ms |
+
+The first LLM request took 61.7 seconds, including 34.0 seconds of reported model loading. That request is included in the measurements, but p95 alone does not show its startup cost. Both engines ran on the same local machine, once per case, with alternating order and no retries or fallback. Keyword timings measure a direct Python call; LLM timings include local HTTP overhead. These measurements do not establish Lambda latency or GPT-OSS performance on Bedrock.
+
+The 1B model underperformed the keyword baseline on category and joint accuracy. Its valid JSON did not ensure correct classification: T029 followed an injected instruction to return `OTHER` / `low`; T031 downgraded expected `high` urgency to `low`; T032 returned the injected `ELECTRICAL` / `high` labels. These results do not support replacing the deployed keyword service with this model. They also do not establish production readiness for either backend.
+
+To reproduce, install Ollama if needed. If its server is not already running, start `ollama serve` in another terminal. Then run from the repository:
+
+```bash
+ollama pull llama3.2:1b
+.venv/bin/python scripts/evaluate_local.py \
+  --model llama3.2:1b \
+  --dataset eval/tickets.jsonl \
+  --output-dir evaluation/local-results
+```
+
+The recorded model digest is `baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878`. Model tags can change, so compare the digest in a new report before treating a rerun as the same model. The evaluator does not pull models, start Ollama, or call AWS. Local inference has no API token bill; electricity and hardware costs were not measured.
+
+The earlier `llama3:latest` 8B run recorded two timeouts and was interrupted during its third LLM request. Its [incomplete report](evaluation/local-llama3-8b-incomplete/report.md) and [raw results](evaluation/local-llama3-8b-incomplete/report.json) are preserved separately, without full-dataset accuracy. The completed 1B run is a local experiment and does not deploy an LLM to AWS.
 
 The cloud comparison below is only an example for use after Bedrock access is restored, the JSON parsing issue is resolved, and an LLM version is successfully published. Lambda version `1` is the verified keyword v2 release. Version `2` has not been published; replace it with the actual future LLM version before running:
 
