@@ -79,6 +79,27 @@ def _unique_object(pairs):
     return result
 
 
+def _json_diagnostics(content: list, text: str, error: json.JSONDecodeError) -> dict:
+    """Describe response framing without disclosing generated text or reasoning."""
+    known_keys = {"text", "reasoningContent", "toolUse", "toolResult", "citationsContent"}
+    return {
+        "block_keys": [
+            sorted(key if key in known_keys else "unknown" for key in block)
+            for block in content if isinstance(block, dict)
+        ],
+        "text_length": len(text),
+        "starts_with_json_object": text.lstrip().startswith("{"),
+        "contains_markdown_fence": "```" in text,
+        "contains_think_tag": "<think>" in text or "</think>" in text,
+        "contains_reasoning_tag": "<reasoning>" in text or "</reasoning>" in text,
+        "contains_harmony_final_marker": "<|channel|>final" in text,
+        "json_error": error.msg,
+        "json_error_pos": error.pos,
+        "json_error_line": error.lineno,
+        "json_error_column": error.colno,
+    }
+
+
 def _parse_response(response: dict) -> dict[str, str]:
     if response.get("stopReason") != "end_turn":
         raise ModelResponseError("Model output did not finish normally")
@@ -90,8 +111,15 @@ def _parse_response(response: dict) -> dict[str, str]:
         if not parts or any(not isinstance(part, str) for part in parts):
             raise TypeError
         # Reasoning blocks are neither used as output nor written to logs.
-        result = json.loads("".join(parts), object_pairs_hook=_unique_object)
-    except (KeyError, TypeError, json.JSONDecodeError):
+        text = "".join(parts)
+        result = json.loads(text, object_pairs_hook=_unique_object)
+    except json.JSONDecodeError as error:
+        diagnostics = _json_diagnostics(content, text, error)
+        raise ModelResponseError(
+            "Model output must contain a JSON classification; diagnostics="
+            + json.dumps(diagnostics, separators=(",", ":"))
+        ) from None
+    except (KeyError, TypeError):
         raise ModelResponseError("Model output must contain a JSON classification") from None
     if not isinstance(result, dict) or set(result) != {"category", "urgency"}:
         raise ModelResponseError("Model output must have exactly category and urgency")

@@ -110,6 +110,28 @@ def test_rejects_invalid_json_or_classification_shape(text):
         classify("A fictional ticket", client=FakeClient(response(text)))
 
 
+def test_json_diagnostics_do_not_disclose_generated_text_or_reasoning(capsys):
+    generated = '<reasoning>SYNTHETIC_PRIVATE_REASONING</reasoning>\n{"category":"HVAC","urgency":"high"}'
+    result = response(generated)
+    result["output"]["message"]["content"].insert(0, {
+        "reasoningContent": {"reasoningText": {"text": "SYNTHETIC_REASONING_BLOCK"}},
+    })
+    with pytest.raises(ModelResponseError) as caught:
+        classify("SYNTHETIC_PRIVATE_TICKET", client=FakeClient(result))
+    message = str(caught.value)
+    diagnostics = json.loads(message.split("diagnostics=", 1)[1])
+    assert diagnostics["block_keys"] == [["reasoningContent"], ["text"]]
+    assert diagnostics["text_length"] == len(generated)
+    assert diagnostics["contains_reasoning_tag"] is True
+    assert diagnostics["starts_with_json_object"] is False
+    assert diagnostics["json_error_pos"] == 0
+    log = capsys.readouterr().out
+    assert len(log.splitlines()) == 1
+    for secret in ("SYNTHETIC_PRIVATE_REASONING", "SYNTHETIC_REASONING_BLOCK", "SYNTHETIC_PRIVATE_TICKET"):
+        assert secret not in message
+        assert secret not in log
+
+
 @pytest.mark.parametrize("content", [[], None, [{"text": None}], [{"reasoningContent": {}}]])
 def test_rejects_response_without_text(content):
     result = response()
