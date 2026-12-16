@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+response.json
+out.json
+.env
+.env.*
+!.env.example
+*.tfvars
+*.tfvars.json
