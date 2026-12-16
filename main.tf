@@ -21,7 +21,7 @@ variable "image_tag" {
 variable "classifier_backend" {
   description = "Use bedrock for LLM triage or keyword for the baseline."
   type        = string
-  default     = "bedrock"
+  default     = "keyword"
   validation {
     condition     = contains(["keyword", "bedrock"], var.classifier_backend)
     error_message = "classifier_backend must be keyword or bedrock."

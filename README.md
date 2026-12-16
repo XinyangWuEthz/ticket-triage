@@ -1,24 +1,36 @@
-工单分类器的最小版本。使用关键词规则处理楼宇维护工单，所有示例和测试数据均为虚构，没有使用公司数据。
+# Ticket triage
 
-`app.py` 提供 `handler(event, context)`，直接接收 Lambda JSON 事件：
+A small AWS Lambda service that classifies building-maintenance tickets with either keyword rules or an LLM. All examples and evaluation cases are fictional. No company data is used.
+
+The deployed AWS service is the verified [v2 keyword release](https://github.com/XinyangWuEthz/ticket-triage/releases/tag/v2). The Bedrock candidate is blocked: its first invocation returned model tokens but failed JSON parsing, and two later requests returned `ValidationException: Operation not allowed`. The first parsing failure remains unresolved. The cloud function has been rolled back to v2 with the keyword backend, and its Bedrock permissions have been removed. No successful cloud LLM release or numeric Lambda version `2` has been published. See the [release history](docs/release-history.md).
+
+[`app.py`](app.py) exposes `handler(event, context)` for direct Lambda invocation. It accepts a JSON object with a nonempty `text` string of at most 4,000 characters:
 
 ```json
-{"text": "3楼空调漏水，会议室不能用"}
+{"text": "The AC is leaking water on floor 3, and the meeting room cannot be used."}
 ```
 
-返回：
+The response has exactly two fields:
 
 ```json
 {"category": "HVAC", "urgency": "high"}
 ```
 
-类别为 `HVAC`、`ELECTRICAL`、`PLUMBING` 或 `OTHER`。先匹配设备，再用漏水等症状兜底；没有匹配则返回 `OTHER`。紧急程度先匹配漏水、冒烟、无法使用等 `high` 词，再匹配例行维护等 `low` 词，其余有效工单返回 `medium`。
+Valid categories are `HVAC`, `ELECTRICAL`, `PLUMBING`, and `OTHER`. Valid urgency values are `high`, `medium`, and `low`. Invalid input raises `ValueError`. There is no HTTP route or API Gateway event adapter.
 
-缺少 `text`、非字符串、空白文本或非 JSON 对象会抛出 `ValueError`。英文匹配忽略大小写，并使用词边界。这个版本不理解否定语义，也不拆分一张工单里的多个故障，例如“空调没有漏水”仍可能被判为 `high`。
+| Component | Behavior |
+| --- | --- |
+| [`keyword_classifier.py`](keyword_classifier.py) | Deterministic baseline. Equipment matches take precedence over generic symptoms. Rules do not reliably understand negation or multiple faults. |
+| [`llm_classifier.py`](llm_classifier.py) | Calls Bedrock Converse once, requests a strict JSON schema, and validates the two fields and allowed labels locally. Incomplete output and provider errors fail explicitly; they never silently fall back to keywords. |
+| [`main.tf`](main.tf) | Deploys an ARM64 container, ECR repository, Lambda execution role, and a log group with 14-day retention in `eu-central-1`. |
 
-入口是直接 Lambda 调用，没有 HTTP 路由或 API Gateway 事件适配。运行时只依赖 Python 标准库，pytest 只用于开发测试。
+Local execution defaults to `TRIAGE_BACKEND=keyword`, and Terraform also defaults to `classifier_backend=keyword`. The retained Bedrock candidate targets `openai.gpt-oss-20b-1:0` within Frankfurt without a cross-region profile or Marketplace subscription. It is not the currently deployed backend. Runtime dependencies, including `boto3==1.45.1` and `botocore==1.45.1`, are pinned in [`requirements.txt`](requirements.txt).
 
-在项目目录执行本地测试：
+The Lambda execution role can write only to this function's log group. In Bedrock mode, it also has `bedrock:InvokeModel` for the selected Frankfurt model and this account's `project/default`. The function uses temporary execution-role credentials, not an API key. Application log records contain backend, latency, token counts, and model ID; ticket text, generated text, and reasoning are not logged by the application.
+
+Bedrock mode uses 256 MB of memory and a 150-second Lambda timeout. The SDK read timeout is 120 seconds with one attempt, because the first request for a new JSON schema can take about 90 seconds to compile. Keyword mode uses 128 MB and 30 seconds. See the [Bedrock structured-output documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html).
+
+Run the tests from the repository directory:
 
 ```bash
 uv venv --python 3.12 .venv
@@ -26,7 +38,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-Docker Desktop 启动后，可以在本机运行与部署相同的 ARM64 镜像：
+To exercise the container locally with the keyword backend, start Docker Desktop and run:
 
 ```bash
 docker buildx build --platform linux/arm64 --provenance=false \
@@ -35,7 +47,7 @@ docker run --rm --platform linux/arm64 \
   -p 127.0.0.1:9000:8080 ticket-triage:local
 ```
 
-保留容器运行，在另一个终端切换到项目目录调用：
+In another terminal, from the same repository:
 
 ```bash
 curl --fail-with-body --silent --show-error \
@@ -44,14 +56,12 @@ curl --fail-with-body --silent --show-error \
   --data-binary @examples/ticket.json
 ```
 
-部署需要 Terraform、AWS CLI v2 和 Docker buildx。浏览器登录不会自动配置 CLI。`No valid credential sources found` 表示 Terraform 没有拿到凭证；随后出现的 EC2 IMDS 错误是凭证链最后一次查找失败，不需要创建 EC2 或修改 `main.tf`。
-
-保留免费计划时，可以使用有控制台访问权限的 IAM 部署用户。该用户需要 `SignInLocalDevelopmentAccess` 登录策略和项目部署策略。AWS CLI 版本需不低于 2.32.0；按以下步骤获取临时凭证，不需要创建长期访问密钥。登录时选择 IAM 部署用户，不能选择 root。
+Deployment requires Terraform, a recent AWS CLI v2 with `aws login`, and Docker buildx. An existing browser session does not automatically authenticate the CLI or Terraform. Use the existing IAM deployment user with its login and project deployment permissions. Root is reserved for account administration; this workflow creates no long-term access keys and does not require an IAM Identity Center or account-plan upgrade.
 
 ```bash
 aws login --profile ticket-triage-login --region eu-central-1
 
-# 给 Terraform 配置独立的凭证进程 profile，避免依赖 SDK 对 aws login 的支持。
+# Give Terraform a credential-process profile backed by the login session.
 aws configure set region eu-central-1 --profile ticket-triage
 aws configure set credential_process \
   'aws configure export-credentials --profile ticket-triage-login --format process' \
@@ -61,55 +71,82 @@ export AWS_PROFILE=ticket-triage
 aws sts get-caller-identity
 ```
 
-返回的 ARN 应是 IAM 部署用户，不能以 `:root` 结尾。后面的 Terraform 和 ECR 命令在同一个终端执行，就会使用该 profile。新终端需要重新 `export AWS_PROFILE=ticket-triage`；登录会话过期后重新运行 `aws login --profile ticket-triage-login --region eu-central-1`。不要单独打印或保存 `export-credentials` 的输出，它包含临时密钥。此配置采用 [AWS 官方的 credential_process 兼容方式](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html)。
+The returned ARN should identify the IAM deployment user, not end in `:root`. Keep using that terminal for the commands below. In a new terminal, set `AWS_PROFILE` again; when the login expires, repeat `aws login`. Do not print or save exported credentials. This follows the [AWS CLI credential-process compatibility workflow](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html).
 
-按下面的顺序部署到 `eu-central-1`。所有命令都在项目目录运行。
+For a first keyword deployment, create the repository before pushing the image, then deploy the function. The example uses a new tag, `keyword-v1`; choose another fresh tag if it already exists. The blocked Bedrock candidate is not enabled by these commands:
 
-1. 初始化 Terraform，只创建 ECR 仓库。
+1. Initialize Terraform and create ECR only. Resource targeting is used here to bootstrap the image repository.
 
-```bash
-terraform init
-terraform apply -target=aws_ecr_repository.app -var image_tag=v1
-```
+   ```bash
+   IMAGE_TAG=keyword-v1
+   terraform init
+   terraform apply -target=aws_ecr_repository.app -var image_tag="$IMAGE_TAG"
+   ```
 
-2. 从 Terraform 输出取得仓库地址，登录 ECR。`ECR_URL` 不需要手动填写。
+2. Read the repository URL and authenticate Docker to ECR.
 
-```bash
-ECR_URL="$(terraform output -raw repository_url)"
-aws ecr get-login-password --region eu-central-1 \
-  | docker login --username AWS --password-stdin "${ECR_URL%/*}"
-```
+   ```bash
+   ECR_URL="$(terraform output -raw repository_url)"
+   aws ecr get-login-password --region eu-central-1 \
+     | docker login --username AWS --password-stdin "${ECR_URL%/*}"
+   ```
 
-3. 构建 ARM64 镜像并推送 `v1`。
+3. Build and push the ARM64 image.
 
-```bash
-docker buildx build --platform linux/arm64 --provenance=false \
-  -t "$ECR_URL:v1" --push .
-```
+   ```bash
+   docker buildx build --platform linux/arm64 --provenance=false \
+     -t "$ECR_URL:$IMAGE_TAG" --push .
+   ```
 
-4. 镜像推送成功后，部署日志组、执行角色和 Lambda。
+4. Apply the full configuration after the image is available.
 
-```bash
-terraform apply -var image_tag=v1
-```
+   ```bash
+   terraform apply -var image_tag="$IMAGE_TAG" -var classifier_backend=keyword
+   ```
 
-5. 直接调用 Lambda，验证返回值。
+For later updates, use a new image tag, push it, and apply that tag. Do not overwrite a deployed tag: changing the image behind an unchanged tag does not make Terraform update the Lambda code.
+
+Invoke the function with the AC leak example and inspect both the CLI metadata and response file. The longer CLI read timeout accommodates the function timeout:
 
 ```bash
 aws lambda invoke --region eu-central-1 \
   --function-name ticket-triage \
   --cli-binary-format raw-in-base64-out \
+  --cli-read-timeout 180 \
   --payload file://examples/ticket.json \
-  response.json
-cat response.json
+  out.json
+cat out.json
 ```
 
-预期返回 `{"category":"HVAC","urgency":"high"}`。若调用命令返回 `FunctionError`，应查看 `response.json` 中的错误内容。
+Expected classification is `HVAC` / `high`. A successful Lambda API request can still include `FunctionError` in the CLI metadata. Treat that as a failed function invocation and inspect `out.json`; do not count it as a classification result.
 
-`main.tf` 将日志保留 14 天；Lambda 执行角色仅能为自己的日志组创建日志流和写入事件，超时为 30 秒。这里的执行角色权限与用于部署的 CLI 身份权限是两回事。
+The comparison is prepared around [`eval/tickets.jsonl`](eval/tickets.jsonl) and its [annotation guide](eval/annotation-guide.md). It contains 32 fictional English cases written separately from the classifier implementation. The labels have not been independently reviewed by a human, so this is a small development evaluation, not a production benchmark. If the prompt is changed after inspecting these cases, disclose that reuse rather than calling them a held-out test set.
 
-之后更新代码时使用新标签，例如 `v2`，先推送 `v2`，再执行 `terraform apply -var image_tag=v2`。单独覆盖同一个 ECR 标签不会让 Terraform 自动更新 Lambda 镜像。
+A local comparison using the already installed Ollama model `llama3:latest` is being prepared in `scripts/evaluate_local.py`. It will use the same 32 English cases. This is a real local LLM comparison, not evidence of GPT-OSS or Bedrock performance, and it does not deploy an LLM to AWS. The command and results will be recorded after the local runner is verified.
 
-实验结束后可执行 `terraform destroy -var image_tag=v1`，标签值使用最近一次部署值。按要求保留了 `force_delete = true`，因此销毁也会删除仓库内的镜像和该日志组。不要将 Terraform state、CLI 凭证或本地响应提交到仓库；`.terraform.lock.hcl` 应保留并提交。
+The cloud comparison below is only an example for use after Bedrock access is restored, the JSON parsing issue is resolved, and an LLM version is successfully published. Lambda version `1` is the verified keyword v2 release. Version `2` has not been published; replace it with the actual future LLM version before running:
 
-Dockerfile 和本地调用方式参考 [AWS Lambda Python 容器镜像文档](https://docs.aws.amazon.com/lambda/latest/dg/python-image.html)，部署资源参考 [AWS provider Lambda 文档](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function)。
+```bash
+.venv/bin/python scripts/evaluate.py \
+  --function ticket-triage \
+  --keyword-version 1 \
+  --llm-version 2 \
+  --profile ticket-triage \
+  --region eu-central-1 \
+  --dataset eval/tickets.jsonl \
+  --output-dir evaluation/results
+```
+
+The [cloud evaluation script](scripts/evaluate.py) invokes Lambda, so the local deployment identity does not need Bedrock inference permissions. No cloud LLM accuracy or latency result is available. Token-based Bedrock cost estimates exclude Lambda and ECR costs and are not a bill. They do not describe the cost of local Ollama inference.
+
+The cloud function has already been restored to the verified keyword image and configuration with:
+
+```bash
+terraform apply -var image_tag=v2 -var classifier_backend=keyword
+```
+
+This removes the execution role's Bedrock policy and restores keyword resource settings. Published Lambda versions share the execution role, so a future rollback would also prevent any previously published LLM version from calling Bedrock until permission is restored.
+
+Amazon Bedrock is available on the [AWS Free plan](https://aws.amazon.com/free/), with eligible usage deducted from credits. This account currently cannot complete Bedrock classification. AWS lists `Operation not allowed` under account security restrictions and directs customers to Support; the specific account cause still needs confirmation. No paid-plan upgrade was performed as part of this work. Do not upgrade the plan, add subscriptions, or broaden IAM permissions to guess around the error. See the [AWS troubleshooting guidance](https://repost.aws/knowledge-center/bedrock-invokemodel-api-error).
+
+Keep Terraform state, local response files, and credentials out of Git; commit `.terraform.lock.hcl`. The ECR resource has `force_delete = true`, so destroying this stack also removes its stored images and log group. Container behavior follows the [AWS Lambda Python image documentation](https://docs.aws.amazon.com/lambda/latest/dg/python-image.html).
