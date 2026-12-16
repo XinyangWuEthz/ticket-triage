@@ -5,6 +5,11 @@ import pytest
 from app import handler
 
 
+@pytest.fixture(autouse=True)
+def use_keyword_backend(monkeypatch):
+    monkeypatch.setenv("TRIAGE_BACKEND", "keyword")
+
+
 def test_ac_abbreviation_takes_precedence_over_generic_leak():
     assert handler({"text": "AC leaking on floor 3"}, None) == {
         "category": "HVAC",
@@ -15,13 +20,13 @@ def test_ac_abbreviation_takes_precedence_over_generic_leak():
 @pytest.mark.parametrize(
     ("text", "category", "urgency"),
     [
-        ("3楼空调漏水，会议室不能用", "HVAC", "high"),
-        ("洗手间水管漏水", "PLUMBING", "high"),
-        ("会议室插座冒火花", "ELECTRICAL", "high"),
-        ("空调制冷效果差", "HVAC", "medium"),
-        ("安排下周空调例行检查", "HVAC", "low"),
-        ("例行检查时发现配电箱冒烟", "ELECTRICAL", "high"),
-        ("门禁刷卡反应慢", "OTHER", "medium"),
+        ("The air conditioner is leaking on floor 3; the meeting room is unusable", "HVAC", "high"),
+        ("The restroom pipe is leaking", "PLUMBING", "high"),
+        ("There are sparks from the meeting room socket", "ELECTRICAL", "high"),
+        ("The air conditioning is not cooling well", "HVAC", "medium"),
+        ("Schedule a routine air conditioner inspection next week", "HVAC", "low"),
+        ("Smoke found at the electrical panel during a routine inspection", "ELECTRICAL", "high"),
+        ("The access card reader responds slowly", "OTHER", "medium"),
         ("  AIR   CONDITIONER is leaking\n", "HVAC", "high"),
         ("The toilet flushes slightly slowly", "PLUMBING", "medium"),
     ],
@@ -43,3 +48,30 @@ def test_rejects_missing_or_invalid_text(event):
 def test_rejects_non_object_events(event):
     with pytest.raises(ValueError, match="event must be a JSON object"):
         handler(event, None)
+
+
+def test_accepts_input_at_character_limit():
+    assert handler({"text": "door" * 1000}, None) == {
+        "category": "OTHER",
+        "urgency": "medium",
+    }
+
+
+@pytest.mark.parametrize("backend", ["keyword", "bedrock"])
+def test_rejects_oversized_input_before_selecting_backend(backend, monkeypatch):
+    monkeypatch.setenv("TRIAGE_BACKEND", backend)
+    with pytest.raises(ValueError, match="at most 4000 characters"):
+        handler({"text": "door" * 1000 + "x"}, None)
+
+
+def test_rejects_unknown_backend(monkeypatch):
+    monkeypatch.setenv("TRIAGE_BACKEND", "unconfigured-provider")
+    with pytest.raises(RuntimeError, match="TRIAGE_BACKEND"):
+        handler({"text": "AC leaking"}, None)
+
+
+def test_ac_does_not_match_inside_another_word():
+    assert handler({"text": "Cracked pipe is leaking"}, None) == {
+        "category": "PLUMBING",
+        "urgency": "high",
+    }

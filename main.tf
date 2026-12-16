@@ -18,6 +18,22 @@ variable "image_tag" {
   type        = string
 }
 
+variable "classifier_backend" {
+  description = "Use bedrock for LLM triage or keyword for the baseline."
+  type        = string
+  default     = "bedrock"
+  validation {
+    condition     = contains(["keyword", "bedrock"], var.classifier_backend)
+    error_message = "classifier_backend must be keyword or bedrock."
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  bedrock_model_id = "openai.gpt-oss-20b-1:0"
+}
+
 resource "aws_ecr_repository" "app" {
   name         = "ticket-triage"
   force_delete = true
@@ -66,9 +82,36 @@ resource "aws_lambda_function" "app" {
   package_type  = "Image"
   image_uri     = "${aws_ecr_repository.app.repository_url}:${var.image_tag}"
   architectures = ["arm64"]
-  timeout       = 30
+  # A new structured-output schema can require about 90 seconds to compile.
+  timeout     = var.classifier_backend == "bedrock" ? 150 : 30
+  memory_size = var.classifier_backend == "bedrock" ? 256 : 128
 
-  depends_on = [aws_iam_role_policy.logs]
+  environment {
+    variables = {
+      TRIAGE_BACKEND   = var.classifier_backend
+      BEDROCK_MODEL_ID = local.bedrock_model_id
+    }
+  }
+
+  depends_on = [aws_iam_role_policy.logs, aws_iam_role_policy.bedrock]
+}
+
+resource "aws_iam_role_policy" "bedrock" {
+  count = var.classifier_backend == "bedrock" ? 1 : 0
+  name  = "ticket-triage-bedrock"
+  role  = aws_iam_role.app.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = "bedrock:InvokeModel"
+      Resource = [
+        "arn:aws:bedrock:eu-central-1::foundation-model/${local.bedrock_model_id}",
+        "arn:aws:bedrock:eu-central-1:${data.aws_caller_identity.current.account_id}:project/default",
+      ]
+    }]
+  })
 }
 
 output "repository_url" {
