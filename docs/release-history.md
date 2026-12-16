@@ -23,7 +23,9 @@ The Bedrock candidate did not pass cloud verification. Its first Converse invoca
 
 AWS documents this error under account security restrictions and recommends contacting Support. That identifies a possible investigation path; the specific account restriction has not been confirmed. See [AWS troubleshooting guidance](https://repost.aws/knowledge-center/bedrock-invokemodel-api-error).
 
-The cloud function was rolled back to image `v2` with `classifier_backend=keyword`, and its Bedrock inference policy was removed. The deployed service remains the v2 keyword classifier. No successful v3 cloud release or numeric Lambda version `2` was published. The candidate implementation and unit tests remain in Git, and Terraform now defaults to the keyword backend. No paid-plan upgrade was performed as part of this work.
+The cloud function was rolled back to image `v2` with `classifier_backend=keyword`, and its Bedrock inference policy was removed. The deployed service remains the v2 keyword classifier. No successful v3 cloud release or numeric Lambda version `2` was published. The candidate implementation and unit tests remain in Git, and Terraform now defaults to the keyword backend.
+
+A later account audit found an earlier successful AWS Organizations creation event. The prior claim that no account-plan upgrade had occurred was not sufficiently verified and has been withdrawn. AWS Support is reviewing access, plan status, and credit eligibility. The relationship between the organization event and the Bedrock error has not been established. Further cloud LLM attempts are on hold pending that review.
 
 On 16 December 2026, a local comparison completed all 64 paired invocations for the same 32 English cases. It used the keyword classifier and Ollama's [Llama 3.2 1B model](https://ollama.com/library/llama3.2:1b), with digest `baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878`. The smaller model was chosen to fit local memory. The classifier source, prompt, and dataset were unchanged, with no prompt tuning against the results.
 
