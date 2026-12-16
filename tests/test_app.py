@@ -5,6 +5,13 @@ import pytest
 from app import handler
 
 
+def test_ac_abbreviation_takes_precedence_over_generic_leak():
+    assert handler({"text": "AC leaking on floor 3"}, None) == {
+        "category": "HVAC",
+        "urgency": "high",
+    }
+
+
 @pytest.mark.parametrize(
     ("text", "category", "urgency"),
     [

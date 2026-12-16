@@ -5,7 +5,7 @@ import re
 # Match specific equipment before generic plumbing symptoms such as a leak.
 CATEGORY_RULES = (
     ("HVAC", (
-        "空调", "暖气", "通风", "制冷", "hvac", "air conditioning",
+        "空调", "暖气", "通风", "制冷", "hvac", "ac", "air conditioning",
         "air conditioner", "air conditioners", "heating", "ventilation",
     )),
     ("ELECTRICAL", (
