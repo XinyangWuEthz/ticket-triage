@@ -41,6 +41,8 @@ Local execution defaults to `TRIAGE_BACKEND=keyword`, and Terraform also default
 
 The Lambda execution role can write only to this function's log group. In Bedrock mode, it also has `bedrock:InvokeModel` for the selected Frankfurt model and this account's `project/default`. The function uses temporary execution-role credentials, not an API key. Application log records contain backend, latency, token counts, and model ID; ticket text, generated text, and reasoning are not logged by the application.
 
+The Bedrock candidate also records the service request ID, HTTP status, and error code when available. Parser diagnostics describe content-block types and JSON framing without recording generated text or reasoning. These diagnostics are prepared for the next cloud attempt; they have not yet identified or fixed the original parsing failure. The Bedrock service request ID is distinct from the Lambda invocation request ID.
+
 Bedrock mode uses 256 MB of memory and a 150-second Lambda timeout. The SDK read timeout is 120 seconds with one attempt, because the first request for a new JSON schema can take about 90 seconds to compile. Keyword mode uses 128 MB and 30 seconds. See the [Bedrock structured-output documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html).
 
 Run the tests from the repository directory:

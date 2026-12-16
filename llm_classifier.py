@@ -3,10 +3,12 @@
 from functools import lru_cache
 import json
 import os
+import re
 import time
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 DEFAULT_MODEL_ID = "openai.gpt-oss-20b-1:0"
 CATEGORIES = ("HVAC", "ELECTRICAL", "PLUMBING", "OTHER")
@@ -79,14 +81,26 @@ def _unique_object(pairs):
     return result
 
 
-def _json_diagnostics(content: list, text: str, error: json.JSONDecodeError) -> dict:
-    """Describe response framing without disclosing generated text or reasoning."""
+def _content_diagnostics(content) -> dict:
+    """Describe content blocks without disclosing their values or unknown keys."""
     known_keys = {"text", "reasoningContent", "toolUse", "toolResult", "citationsContent"}
+    if not isinstance(content, list):
+        return {"content_is_list": False}
     return {
+        "content_is_list": True,
+        "block_count": len(content),
+        "non_object_blocks": sum(not isinstance(block, dict) for block in content),
         "block_keys": [
             sorted(key if key in known_keys else "unknown" for key in block)
             for block in content if isinstance(block, dict)
         ],
+    }
+
+
+def _json_diagnostics(content: list, text: str, error: json.JSONDecodeError) -> dict:
+    """Describe response framing without disclosing generated text or reasoning."""
+    return {
+        **_content_diagnostics(content),
         "text_length": len(text),
         "starts_with_json_object": text.lstrip().startswith("{"),
         "contains_markdown_fence": "```" in text,
@@ -103,9 +117,10 @@ def _json_diagnostics(content: list, text: str, error: json.JSONDecodeError) -> 
 def _parse_response(response: dict) -> dict[str, str]:
     if response.get("stopReason") != "end_turn":
         raise ModelResponseError("Model output did not finish normally")
+    content = None
     try:
         content = response["output"]["message"]["content"]
-        if not isinstance(content, list):
+        if not isinstance(content, list) or any(not isinstance(block, dict) for block in content):
             raise TypeError
         parts = [block["text"] for block in content if "text" in block]
         if not parts or any(not isinstance(part, str) for part in parts):
@@ -120,7 +135,10 @@ def _parse_response(response: dict) -> dict[str, str]:
             + json.dumps(diagnostics, separators=(",", ":"))
         ) from None
     except (KeyError, TypeError):
-        raise ModelResponseError("Model output must contain a JSON classification") from None
+        raise ModelResponseError(
+            "Model output must contain a JSON classification; diagnostics="
+            + json.dumps(_content_diagnostics(content), separators=(",", ":"))
+        ) from None
     if not isinstance(result, dict) or set(result) != {"category", "urgency"}:
         raise ModelResponseError("Model output must have exactly category and urgency")
     if result["category"] not in CATEGORIES or result["urgency"] not in URGENCIES:
@@ -133,11 +151,30 @@ def _token_count(usage: dict, name: str):
     return value if type(value) is int and value >= 0 else None
 
 
+def _request_diagnostics(response: dict) -> dict:
+    """Keep only service identifiers, status and error code, never error bodies."""
+    metadata = response.get("ResponseMetadata", {})
+    error = response.get("Error", {})
+    metadata = metadata if isinstance(metadata, dict) else {}
+    error = error if isinstance(error, dict) else {}
+
+    def identifier(value):
+        return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value) else None
+
+    status = metadata.get("HTTPStatusCode")
+    return {
+        "bedrock_request_id": identifier(metadata.get("RequestId")),
+        "http_status": status if type(status) is int and 100 <= status <= 599 else None,
+        "error_code": identifier(error.get("Code")),
+    }
+
+
 def classify(text: str, *, client=None) -> dict[str, str]:
     """Call Bedrock once. Provider failures are never replaced with rule output."""
     model_id = os.environ.get("BEDROCK_MODEL_ID", DEFAULT_MODEL_ID)
     region = os.environ.get("AWS_REGION", os.environ.get("AWS_DEFAULT_REGION", "eu-central-1"))
     usage = {}
+    request_diagnostics = _request_diagnostics({})
     start = time.perf_counter()
     try:
         response = (client if client is not None else _client(region)).converse(
@@ -161,10 +198,14 @@ def classify(text: str, *, client=None) -> dict[str, str]:
                 },
             },
         )
+        request_diagnostics = _request_diagnostics(response)
         usage = response.get("usage", {})
         if not isinstance(usage, dict):
             usage = {}
         return _parse_response(response)
+    except ClientError as error:
+        request_diagnostics = _request_diagnostics(error.response)
+        raise
     finally:
         # Metrics contain no ticket text, generated text, or model reasoning.
         print(json.dumps({
@@ -173,4 +214,5 @@ def classify(text: str, *, client=None) -> dict[str, str]:
             "input_tokens": _token_count(usage, "inputTokens"),
             "output_tokens": _token_count(usage, "outputTokens"),
             "model_id": model_id,
+            **request_diagnostics,
         }))

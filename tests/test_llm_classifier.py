@@ -66,7 +66,10 @@ def test_schema_request_preserves_ticket_as_untrusted_data(capsys):
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 1
     metric = json.loads(lines[0])
-    assert set(metric) == {"backend", "latency_ms", "input_tokens", "output_tokens", "model_id"}
+    assert set(metric) == {
+        "backend", "latency_ms", "input_tokens", "output_tokens", "model_id",
+        "bedrock_request_id", "http_status", "error_code",
+    }
     assert metric["backend"] == "bedrock"
     assert metric["input_tokens"] == 120
     assert metric["output_tokens"] == 21
@@ -138,6 +141,75 @@ def test_rejects_response_without_text(content):
     result["output"]["message"]["content"] = content
     with pytest.raises(ModelResponseError, match="JSON classification"):
         classify("A fictional ticket", client=FakeClient(result))
+
+
+def test_missing_text_diagnostics_identify_reasoning_only_response_without_disclosing_it(capsys):
+    result = response()
+    result["output"]["message"]["content"] = [{
+        "reasoningContent": {"reasoningText": {"text": "SYNTHETIC_PRIVATE_REASONING"}},
+        "SYNTHETIC_PRIVATE_KEY": "SYNTHETIC_PRIVATE_VALUE",
+    }]
+    with pytest.raises(ModelResponseError) as caught:
+        classify("SYNTHETIC_PRIVATE_TICKET", client=FakeClient(result))
+    message = str(caught.value)
+    diagnostics = json.loads(message.split("diagnostics=", 1)[1])
+    assert diagnostics["content_is_list"] is True
+    assert diagnostics["block_count"] == 1
+    assert diagnostics["block_keys"] == [["reasoningContent", "unknown"]]
+    assert "SYNTHETIC_PRIVATE" not in message + capsys.readouterr().out
+
+
+@pytest.mark.parametrize("content", [[None], ["text"], [{"text": "{}"}, 3]])
+def test_rejects_malformed_content_blocks_with_safe_diagnostics(content):
+    result = response()
+    result["output"]["message"]["content"] = content
+    with pytest.raises(ModelResponseError) as caught:
+        classify("A fictional ticket", client=FakeClient(result))
+    diagnostics = json.loads(str(caught.value).split("diagnostics=", 1)[1])
+    assert diagnostics["non_object_blocks"] == 1
+
+
+@pytest.mark.parametrize("valid_json", [True, False])
+def test_service_request_id_is_logged_even_when_json_parsing_fails(valid_json, capsys):
+    result = response() if valid_json else response("SYNTHETIC_PRIVATE_OUTPUT")
+    result["ResponseMetadata"] = {
+        "RequestId": "00000000-0000-4000-8000-000000000001",
+        "HTTPStatusCode": 200,
+        "HTTPHeaders": {"x-test": "SYNTHETIC_PRIVATE_HEADER"},
+    }
+    if valid_json:
+        classify("SYNTHETIC_PRIVATE_TICKET", client=FakeClient(result))
+    else:
+        with pytest.raises(ModelResponseError):
+            classify("SYNTHETIC_PRIVATE_TICKET", client=FakeClient(result))
+    log = capsys.readouterr().out
+    metric = json.loads(log)
+    assert metric["bedrock_request_id"] == result["ResponseMetadata"]["RequestId"]
+    assert metric["http_status"] == 200
+    assert metric["error_code"] is None
+    assert "SYNTHETIC_PRIVATE" not in log
+
+
+def test_account_restriction_logs_request_id_without_error_message_or_headers(capsys):
+    error = ClientError({
+        "Error": {"Code": "ValidationException", "Message": "SYNTHETIC_PRIVATE_ERROR"},
+        "ResponseMetadata": {
+            "RequestId": "00000000-0000-4000-8000-000000000002",
+            "HTTPStatusCode": 400,
+            "HTTPHeaders": {"x-test": "SYNTHETIC_PRIVATE_HEADER"},
+        },
+    }, "Converse")
+    client = FakeClient(error=error)
+    with pytest.raises(ClientError) as caught:
+        classify("SYNTHETIC_PRIVATE_TICKET", client=client)
+    assert caught.value is error
+    assert len(client.calls) == 1
+    log = capsys.readouterr().out
+    metric = json.loads(log)
+    assert metric["bedrock_request_id"] == error.response["ResponseMetadata"]["RequestId"]
+    assert metric["http_status"] == 400
+    assert metric["error_code"] == "ValidationException"
+    assert "SYNTHETIC_PRIVATE" not in log
 
 
 @pytest.mark.parametrize("error", [
